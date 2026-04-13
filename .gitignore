@@ -89,3 +89,4 @@ project.xcworkspace/xcuserdata/
 
 # Package manager locks
 yarn.lock
+package-lock.json

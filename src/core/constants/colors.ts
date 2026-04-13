@@ -13,4 +13,5 @@ export const Colors = {
   CARD_BACKGROUND: '#F9F9F9',
   BUTTON_TEXT: '#FFFFFF',
   DIVIDER: '#EEEEEE',
+  ERROR: '#D32F2F',
 } as const;
