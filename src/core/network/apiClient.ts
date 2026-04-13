@@ -1,68 +1,78 @@
 /**
- * Shared API client for the app.
- * Centralises base URL configuration and exposes all 4 HTTP methods (GET, POST, PUT, DELETE).
- * Import the single `api` object throughout the app — never use raw `fetch` in feature modules.
+ * apiClient — Axios-based HTTP client with a composable interceptor pipeline.
+ * Backwards compatible: existing api.get/post/put/delete calls work unchanged.
+ * Pass options.skipAuth = true for unauthenticated endpoints (login, register).
+ * Pass options.retry to override the global retry config for a specific call.
  */
+import './axiosConfigTypes';
+import axios from 'axios';
+import type { AxiosRequestConfig } from 'axios';
+import { authInterceptor } from './interceptors/authInterceptor';
+import { createRetryInterceptor } from './interceptors/retryInterceptor';
+import type { RetryConfig } from './interceptors/retryInterceptor';
 
 const BASE_URL = 'https://jsonplaceholder.typicode.com';
 
-const buildUrl = (path: string): string => `${BASE_URL}${path}`;
+export const axiosInstance = axios.create({ baseURL: BASE_URL });
 
-const parseResponse = async <T>(response: Response, method: string, path: string): Promise<T> => {
-  if (!response.ok) {
-    throw new Error(`${method} ${path} failed with status ${response.status}`);
-  }
-  return response.json() as Promise<T>;
-};
+axiosInstance.interceptors.request.use(authInterceptor);
+axiosInstance.interceptors.response.use(
+  response => response,
+  createRetryInterceptor(axiosInstance, {
+    retryableStatuses: [503],
+    maxRetries: 3,
+    baseDelayMs: 300,
+  }),
+);
+
+export interface ApiRequestOptions {
+  /** Set to true to skip Authorization header injection (e.g., login, register). */
+  skipAuth?: boolean;
+  /** Override global retry defaults for this specific call. */
+  retry?: Partial<RetryConfig>;
+}
+
+const buildConfig = (options?: ApiRequestOptions): AxiosRequestConfig => ({
+  _skipAuth: options?.skipAuth ?? false,
+  _retryConfig: options?.retry,
+});
 
 /**
- * Centralised HTTP client. Use `api.get`, `api.post`, `api.put`, or `api.delete`
- * in every feature API module.
+ * Centralised HTTP client. Use api.get, api.post, api.put, or api.delete
+ * in every feature API module. Pass options for per-call auth/retry control.
  */
 export const api = {
   /**
    * Sends a GET request and returns the parsed JSON body typed as T.
    * @param path - Relative path (e.g. '/posts').
+   * @param options - Optional skipAuth and retry overrides.
    */
-  get: async <T>(path: string): Promise<T> => {
-    const response = await fetch(buildUrl(path));
-    return parseResponse<T>(response, 'GET', path);
-  },
+  get: <T>(path: string, options?: ApiRequestOptions): Promise<T> =>
+    axiosInstance.get<T>(path, buildConfig(options)).then(r => r.data),
 
   /**
    * Sends a POST request with a JSON body and returns the parsed response typed as T.
    * @param path - Relative path (e.g. '/posts').
-   * @param body - Request payload (will be JSON-serialised).
+   * @param body - Request payload (will be JSON-serialised by Axios).
+   * @param options - Optional skipAuth and retry overrides.
    */
-  post: async <T>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(buildUrl(path), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return parseResponse<T>(response, 'POST', path);
-  },
+  post: <T>(path: string, body: unknown, options?: ApiRequestOptions): Promise<T> =>
+    axiosInstance.post<T>(path, body, buildConfig(options)).then(r => r.data),
 
   /**
    * Sends a PUT request with a JSON body and returns the parsed response typed as T.
    * @param path - Relative path (e.g. '/posts/1').
-   * @param body - Request payload (will be JSON-serialised).
+   * @param body - Request payload (will be JSON-serialised by Axios).
+   * @param options - Optional skipAuth and retry overrides.
    */
-  put: async <T>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(buildUrl(path), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return parseResponse<T>(response, 'PUT', path);
-  },
+  put: <T>(path: string, body: unknown, options?: ApiRequestOptions): Promise<T> =>
+    axiosInstance.put<T>(path, body, buildConfig(options)).then(r => r.data),
 
   /**
    * Sends a DELETE request and returns the parsed response typed as T.
    * @param path - Relative path (e.g. '/posts/1').
+   * @param options - Optional skipAuth and retry overrides.
    */
-  delete: async <T>(path: string): Promise<T> => {
-    const response = await fetch(buildUrl(path), { method: 'DELETE' });
-    return parseResponse<T>(response, 'DELETE', path);
-  },
+  delete: <T>(path: string, options?: ApiRequestOptions): Promise<T> =>
+    axiosInstance.delete<T>(path, buildConfig(options)).then(r => r.data),
 };

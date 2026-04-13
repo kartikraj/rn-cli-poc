@@ -16,6 +16,7 @@ import { useProfileViewModel } from './hooks/useProfileViewModel';
 import { PostItem } from './components/PostItem';
 import { Post } from '../data/models/Post';
 import { Colors } from '../../../core/constants/colors';
+import { ApiError } from '../../../core/network/ApiError';
 import { styles } from './profileScreen.styles';
 
 type ProfileScreenProps = NativeStackScreenProps<RootStackParamList, 'Profile'>;
@@ -23,12 +24,24 @@ type ProfileScreenProps = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 /** Full-screen Profile — displays the greeting arg and a list of posts. */
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ route }) => {
   const { greeting } = route.params;
-  const { posts, isLoading } = useProfileViewModel(greeting);
+  const { posts, isLoading, error } = useProfileViewModel(greeting);
 
   if (isLoading) {
     return (
       <View style={styles.loaderContainer}>
         <ActivityIndicator size="large" color={Colors.PRIMARY} />
+      </View>
+    );
+  }
+
+  if (error !== null) {
+    return (
+      <View style={styles.loaderContainer}>
+        <Text style={styles.errorText}>
+          {error instanceof ApiError
+            ? `Error ${error.status}: ${error.message}`
+            : error.message}
+        </Text>
       </View>
     );
   }

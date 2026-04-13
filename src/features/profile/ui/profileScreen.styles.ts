@@ -28,4 +28,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  errorText: {
+    fontSize: 14,
+    color: Colors.ERROR,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.LG,
+  },
 });
